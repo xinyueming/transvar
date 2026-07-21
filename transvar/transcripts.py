@@ -1040,13 +1040,19 @@ class Transcript():
 
         return beg, end
 
-    def extend_taa_seq(self, taa_pos_base, old_seq, new_seq):
+    def extend_taa_seq(self, taa_pos_base, old_seq, new_seq, cds_len_limit=None):
         """
-        this function also returns the extended sequence itself
+        Translate old and new sequences codon by codon to find the frameshift
+        termination position.
+
+        Args:
+            taa_pos_base: base codon index to add to the final taa_pos
+            old_seq: reference nucleotide sequence (from variant position onward)
+            new_seq: altered nucleotide sequence (from variant position onward)
+            cds_len_limit: reserved for future CDS-bounded search.
         """
         taa_pos = None
         termlen = -1 # use -1 to detect abnormal computes
-        seq_end = self.cds_end
         new_aa_seq = ''
         i = 0
         while True:
@@ -1056,12 +1062,30 @@ class Transcript():
             # if sequence comes to ends, extend sequence from reference file
             if (old_codon_seq not in standard_codon_table or
                 new_codon_seq not in standard_codon_table):
-                seq_inc = faidx.refgenome.fetch_sequence(self.chrm, seq_end+1, seq_end+100)
+                # Extend into 3'UTR from reference genome.
+                # For + strand: extend downstream from cds_end (higher coords)
+                # For - strand: extend upstream from cds_beg (lower coords)
+                # and reverse-complement, since t.seq is already RC'd.
+                if self.strand == '-':
+                    # For minus strand, 3'UTR is at cds_beg-1 going toward
+                    # smaller genomic coordinates. We need to reverse-complement
+                    # the fetched genomic sequence to match transcript coords.
+                    ext_start = max(1, self.cds_beg - 100)
+                    ext_end = self.cds_beg - 1
+                    if ext_start <= ext_end:
+                        seq_inc_raw = faidx.refgenome.fetch_sequence(self.chrm, ext_start, ext_end)
+                        seq_inc = reverse_complement(seq_inc_raw)
+                        self.cds_beg -= len(seq_inc_raw)
+                    else:
+                        seq_inc = ''
+                else:
+                    seq_end_val = self.cds_end
+                    seq_inc = faidx.refgenome.fetch_sequence(self.chrm, seq_end_val+1, seq_end_val+100)
+                    self.cds_end += len(seq_inc)
                 old_seq += seq_inc
                 new_seq += seq_inc
                 old_codon_seq = old_seq[ci:ci+3]
                 new_codon_seq = new_seq[ci:ci+3]
-                seq_end += 100
 
             taa_ref_run = codon2aa(old_codon_seq)
             taa_alt_run = codon2aa(new_codon_seq)
