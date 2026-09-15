@@ -81,6 +81,28 @@ class NucInsertion():
 
         return (self.beg_l, last_base, last_base+self.insseq_l)
 
+    def vcf_right_align(self):
+
+        """ This right-aligns following the VCF convention.
+        This outputs: pos, ref, alt
+        """
+
+        last_base = self.flank5_r[-1]
+
+        return (self.beg_r, last_base, last_base+self.insseq_r)
+
+    def vcf_align(self, strand='+'):
+        """ Select alignment based on strand.
+        For + strand: use right-align
+        For - strand: use left-align
+        
+        This outputs: pos, ref, alt
+        """
+        if strand == '+':
+            return self.vcf_right_align()
+        else:
+            return self.vcf_left_align()
+
 def gnuc_set_ins_core(chrm, beg, insseq):
 
     i = NucInsertion()
@@ -355,9 +377,9 @@ def _annotate_insertion_cdna(args, q, r, t, db):
     r.pos = gnuc_beg
     gnuc_ins = gnuc_set_ins(t.chrm, gnuc_beg, gnuc_insseq, r)
 
-    # optional output
+    # optional output - use strand-based alignment
     if args.gseq:
-        r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_left_align()
+        r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_align(t.strand)
 
     tnuc_ins = tnuc_set_ins(gnuc_ins, t, r, beg=tnuc_beg, end=tnuc_end, insseq=q.insseq)
     r.reg = describe_genic(args, t.chrm, gnuc_beg, gnuc_end, t, db)
@@ -429,7 +451,7 @@ def codon_mutation_ins(args, q, t, db):
     gnuc_ins = gnuc_set_ins(t.chrm, gnuc_beg+2, _gnuc_insseq, r)
     tnuc_ins = tnuc_set_ins(gnuc_ins, t, r)
     if args.gseq:
-        r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_left_align()
+        r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_align(t.strand)
 
     # r.gnuc_range = '%dins%s' % (gnuc_beg-1, tnuc_insseq)
     # c, p1 = t.gpos2codon(gnuc_beg-1)
@@ -484,10 +506,6 @@ def annotate_insertion_gdna(args, q, db):
         gnuc_ins = gnuc_set_ins(q.tok, q.pos, q.insseq, r)
         # TODO check q.insseq exists
 
-        # optional output
-        if args.gseq:
-            r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_left_align()
-
         if hasattr(reg, 't'):
 
             t = reg.t
@@ -495,6 +513,10 @@ def annotate_insertion_gdna(args, q, db):
             r.tname = t.format()
             r.gene = t.gene_name
             r.strand = t.strand
+
+            # optional output - use strand-based alignment
+            if args.gseq:
+                r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_align(t.strand)
 
             tnuc_ins = tnuc_set_ins(gnuc_ins, t, r)
 
@@ -520,6 +542,9 @@ def annotate_insertion_gdna(args, q, db):
                 #     ins_gene_coding_frameshift(t, r, c1, p1, tnuc_ins.insseq)
         else:
             r.set_csqn_byreg("Insertion")
+            # optional output - no strand info, use default left-align
+            if args.gseq:
+                r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_left_align()
 
         records.append(r)
 
@@ -580,9 +605,9 @@ def annotate_duplication_cdna(args, q, tpts, db):
             else:
                 gnuc_ins = gnuc_set_ins(t.chrm, gnuc_beg-1, gnuc_dupseq, r)
 
-            # optional output
+            # optional output - use strand-based alignment
             if args.gseq:
-                r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_left_align()
+                r.vcf_pos, r.vcf_ref, r.vcf_alt = gnuc_ins.vcf_align(t.strand)
 
             r.pos = gnuc_ins.beg_r
             tnuc_ins = tnuc_set_ins(gnuc_ins, t, r)
