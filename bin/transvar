@@ -143,6 +143,8 @@ if __name__ == '__main__':
     parser_add_annotation(p)
     parser_add_mutation(p)
     parser_add_general(p)
+    p.add_argument('--group-span', action='store_true', default=False,
+                   help='use legacy grouped endpoint span output for variants spanning non-overlapping genes')
     p.set_defaults(func=partial(main_anno, at='g'))
 
     p = subparsers.add_parser("canno", help='annotate cDNA elements')
