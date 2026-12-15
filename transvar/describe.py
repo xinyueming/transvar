@@ -312,12 +312,15 @@ def describe(args, q, db):
                 reg = describe_genic_site(args, q.tok, q.pos, t, db)
                 yield reg
 
-        elif are_all_transcripts_overlap(tpts): # short range, involving overlapping genes
+        elif not getattr(args, 'group_span', False) or are_all_transcripts_overlap(tpts):
+            # Default: annotate every overlapping transcript individually so output format
+            # does not depend on whether neighboring genes overlap in the annotation DB.
+            # With --group-span: preserve legacy grouped endpoint span output.
             for t in tpts:
                 reg = describe_genic_range(args, q.tok, q.beg, q.end, t, db, genes=genes)
                 yield reg
 
-        else:   # long range, involving multiple non-overlapping genes
+        else:   # legacy --group-span mode for multiple non-overlapping genes
 
             # do not care about promoter
             q1 = copy(q)
